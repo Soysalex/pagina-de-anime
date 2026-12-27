@@ -1,11 +1,12 @@
 import {
   signUpUser,
+  saveUserProfile,
   signInUser,
   signOutUser,
   sendPasswordReset,
   updateUserPassword,
   getCurrentSession,
-  fetchUserRole,
+  fetchUserProfile,
   onAuthChange
 } from "./auth.js";
 import {
@@ -25,6 +26,8 @@ import {
 } from "./storage.js";
 import {
   setMsg,
+  openAuthPanel,
+  closeAuthPanel,
   renderAuthState,
   populateAnimeSelect,
   syncEpisodeSourceInputs,
@@ -38,9 +41,15 @@ import {
   showCatalogView
 } from "./ui.js";
 
-const emailInput = document.getElementById("email");
-const passwordInput = document.getElementById("password");
+const formLogin = document.getElementById("form-login");
+const formRegister = document.getElementById("form-register");
+const loginEmailInput = document.getElementById("login-email");
+const loginPasswordInput = document.getElementById("login-password");
+const regNombreInput = document.getElementById("reg-nombre");
+const regEmailInput = document.getElementById("reg-email");
+const regPasswordInput = document.getElementById("reg-password");
 const nuevaPasswordInput = document.getElementById("nueva-password");
+
 const busquedaInput = document.getElementById("busqueda");
 const resultadosEl = document.getElementById("resultados");
 const listaEpisodiosEl = document.getElementById("lista-episodios");
@@ -57,57 +66,85 @@ const epVideoRefEl = document.getElementById("ep-video-ref");
 let cachedAnimes = [];
 let cachedEpisodes = [];
 let activeAnime = null;
+let currentProfile = null;
 let currentRole = null;
 
 function hasStaffRole() {
   return currentRole === "admin" || currentRole === "editor";
 }
 
-async function syncSessionAndRole(session) {
+async function syncSessionAndProfile(session) {
   if (!session?.user) {
+    currentProfile = null;
     currentRole = null;
     renderAuthState(null, null);
     return;
   }
+
   try {
-    currentRole = await fetchUserRole(session.user.id);
+    let profile = await fetchUserProfile(session.user.id);
+    const metaNombre =
+      session.user.user_metadata?.nombre ||
+      session.user.user_metadata?.username ||
+      "";
+    const correo = session.user.email || "";
+
+    // Si el perfil aún no tiene correo o nombre guardado (por ejemplo, tras confirmar correo), lo completamos
+    if (!profile?.email && correo || (!profile?.username && metaNombre)) {
+      profile = await saveUserProfile({
+        id: session.user.id,
+        username: profile?.username || metaNombre || undefined,
+        email: profile?.email || correo || undefined
+      });
+    }
+
+    currentProfile = profile;
+    currentRole = profile?.rol || "user";
   } catch (err) {
+    currentProfile = { email: session.user.email, rol: "user" };
     currentRole = "user";
     setMsg(`Aviso de perfil: ${err.message}`);
   }
-  renderAuthState(session, currentRole);
+
+  renderAuthState(session, currentProfile);
 }
 
-async function handleRegister() {
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
+async function handleRegister(event) {
+  event.preventDefault();
+  const nombre = regNombreInput.value.trim();
+  const email = regEmailInput.value.trim();
+  const password = regPasswordInput.value;
 
-  if (!email || !password) {
-    setMsg("Escribe un correo y una contraseña primero.");
+  if (!nombre || !email || !password) {
+    setMsg("Completa tu nombre, correo y contraseña.");
     return;
   }
 
   try {
-    const { data, error } = await signUpUser(email, password);
+    const { data, error } = await signUpUser({ nombre, email, password });
     if (error) {
       setMsg(`Error: ${error.message}`);
       return;
     }
+
     setMsg(
       data.session
-        ? "Registrado y sesión iniciada."
-        : "Registro enviado. Revisa tu correo para confirmar."
+        ? `Cuenta creada. ¡Bienvenido, ${nombre}!`
+        : "Registro enviado. Revisa tu correo para confirmar tu cuenta."
     );
+
     const session = await getCurrentSession();
-    await syncSessionAndRole(session);
+    await syncSessionAndProfile(session);
+    await handleSearch();
   } catch (err) {
     setMsg(`Fallo inesperado: ${err.message}`);
   }
 }
 
-async function handleLogin() {
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
+async function handleLogin(event) {
+  event.preventDefault();
+  const email = loginEmailInput.value.trim();
+  const password = loginPasswordInput.value;
 
   if (!email || !password) {
     setMsg("Escribe tu correo y contraseña.");
@@ -121,7 +158,7 @@ async function handleLogin() {
       return;
     }
     setMsg("Sesión iniciada.");
-    await syncSessionAndRole(data.session);
+    await syncSessionAndProfile(data.session);
     await handleSearch();
   } catch (err) {
     setMsg(`Fallo inesperado: ${err.message}`);
@@ -132,7 +169,7 @@ async function handleLogout() {
   try {
     await signOutUser();
     setMsg("Sesión cerrada.");
-    await syncSessionAndRole(null);
+    await syncSessionAndProfile(null);
     await handleSearch();
   } catch (err) {
     setMsg(`Error al cerrar sesión: ${err.message}`);
@@ -140,9 +177,9 @@ async function handleLogout() {
 }
 
 async function handleResetRequest() {
-  const email = emailInput.value.trim();
+  const email = loginEmailInput.value.trim();
   if (!email) {
-    setMsg("Escribe primero el correo de la cuenta en el campo de arriba.");
+    setMsg("Escribe primero tu correo en el campo de iniciar sesión.");
     return;
   }
 
@@ -174,7 +211,7 @@ async function handleSaveNewPassword() {
     toggleRecoveryForm(false);
     setMsg("Contraseña actualizada. Ya puedes usarla para entrar.");
     const session = await getCurrentSession();
-    await syncSessionAndRole(session);
+    await syncSessionAndProfile(session);
   } catch (err) {
     setMsg(`Fallo al actualizar: ${err.message}`);
   }
@@ -445,8 +482,13 @@ async function handleEpisodeListClick(event) {
 }
 
 function bindEvents() {
-  document.getElementById("btn-login").addEventListener("click", handleLogin);
-  document.getElementById("btn-register").addEventListener("click", handleRegister);
+  document.getElementById("btn-ir-login").addEventListener("click", () => openAuthPanel("login"));
+  document.getElementById("btn-ir-registro").addEventListener("click", () => openAuthPanel("register"));
+  document.getElementById("btn-cerrar-auth").addEventListener("click", closeAuthPanel);
+
+  formLogin.addEventListener("submit", handleLogin);
+  formRegister.addEventListener("submit", handleRegister);
+
   document.getElementById("btn-logout").addEventListener("click", handleLogout);
   document.getElementById("btn-reset").addEventListener("click", handleResetRequest);
   document.getElementById("btn-save-password").addEventListener("click", handleSaveNewPassword);
@@ -469,7 +511,7 @@ function bindEvents() {
       toggleRecoveryForm(true);
       setMsg("Enlace válido: escribe tu nueva contraseña y guárdala.");
     }
-    await syncSessionAndRole(session);
+    await syncSessionAndProfile(session);
   });
 }
 
@@ -478,7 +520,7 @@ async function init() {
   bindEvents();
   try {
     const session = await getCurrentSession();
-    await syncSessionAndRole(session);
+    await syncSessionAndProfile(session);
   } catch (err) {
     setMsg(`Error de sesión: ${err.message}`);
   }

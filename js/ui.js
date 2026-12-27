@@ -1,6 +1,10 @@
 const els = {
   mensaje: document.getElementById("mensaje"),
-  formAuth: document.getElementById("form-auth"),
+  authSelector: document.getElementById("auth-selector"),
+  authBox: document.getElementById("auth-box"),
+  authTitulo: document.getElementById("auth-titulo"),
+  formLogin: document.getElementById("form-login"),
+  formRegister: document.getElementById("form-register"),
   sesionActiva: document.getElementById("sesion-activa"),
   usuarioInfo: document.getElementById("usuario-info"),
   formNuevaPassword: document.getElementById("form-nueva-password"),
@@ -31,19 +35,44 @@ export function setMsg(texto) {
   els.mensaje.textContent = texto;
 }
 
-export function renderAuthState(session, role = null) {
+export function openAuthPanel(mode = "login") {
+  els.authBox.style.display = "block";
+  const isRegister = mode === "register";
+  els.authTitulo.textContent = isRegister ? "Crear cuenta" : "Iniciar sesión";
+  els.formLogin.style.display = isRegister ? "none" : "flex";
+  els.formRegister.style.display = isRegister ? "flex" : "none";
+}
+
+export function closeAuthPanel() {
+  els.authBox.style.display = "none";
+  els.formLogin.reset();
+  els.formRegister.reset();
+}
+
+export function renderAuthState(session, profile = null) {
   if (session?.user) {
-    els.formAuth.style.display = "none";
-    els.sesionActiva.style.display = "block";
-    const rolTexto = role ? ` (${role})` : "";
-    els.usuarioInfo.textContent = `Conectado como: ${session.user.email}${rolTexto} `;
+    els.authSelector.style.display = "none";
+    els.authBox.style.display = "none";
+    els.sesionActiva.style.display = "flex";
+
+    const role = profile?.rol || "user";
+    const nombre =
+      profile?.username ||
+      session.user.user_metadata?.nombre ||
+      session.user.user_metadata?.username ||
+      "";
+    const correo = profile?.email || session.user.email || "";
+    const etiquetaUsuario = nombre ? `${nombre} (${correo})` : correo;
+
+    els.usuarioInfo.textContent = `${etiquetaUsuario} · ${role}`;
+
     const canManage = isStaff(role);
     els.panelCarga.style.display = canManage ? "block" : "none";
     if (!canManage) {
       closeEditForms();
     }
   } else {
-    els.formAuth.style.display = "block";
+    els.authSelector.style.display = "flex";
     els.sesionActiva.style.display = "none";
     els.panelCarga.style.display = "none";
     closeEditForms();
@@ -69,6 +98,12 @@ export function syncEpisodeSourceInputs() {
 }
 
 export function toggleRecoveryForm(visible) {
+  if (visible) {
+    els.authBox.style.display = "block";
+    els.formLogin.style.display = "none";
+    els.formRegister.style.display = "none";
+    els.authTitulo.textContent = "Restablecer contraseña";
+  }
   els.formNuevaPassword.style.display = visible ? "block" : "none";
   if (!visible) {
     els.nuevaPassword.value = "";

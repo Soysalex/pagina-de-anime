@@ -3,38 +3,61 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prototipo Anime — Cuentas y Buscador</title>
+  <title>Tsukimi Anime — Catálogo</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <h1>Prototipo Base (Supabase)</h1>
+  <header class="topbar">
+    <h1>Tsukimi Anime</h1>
 
-  <!-- 1. CUENTAS -->
-  <section class="box" id="auth-box">
-    <h3>Cuenta de usuario</h3>
-    <div id="form-auth">
-      <input type="email" id="email" placeholder="Correo" />
-      <input type="password" id="password" placeholder="Contraseña" />
-      <button type="button" id="btn-login">Entrar</button>
-      <button type="button" class="secundario" id="btn-register">Registrarse</button>
-      <div class="auth-recover">
-        <button type="button" class="secundario" id="btn-reset">Olvidé mi contraseña</button>
-      </div>
+    <!-- BOTONES INICIALES (SIN SESIÓN) -->
+    <div id="auth-selector" class="auth-actions">
+      <button type="button" class="secundario" id="btn-ir-login">Iniciar sesión</button>
+      <button type="button" id="btn-ir-registro">Registrarse</button>
     </div>
 
-    <div id="sesion-activa" style="display: none;">
+    <!-- SESIÓN ACTIVA -->
+    <div id="sesion-activa" class="auth-actions" style="display: none;">
       <span id="usuario-info"></span>
       <button type="button" class="secundario" id="btn-logout">Cerrar sesión</button>
     </div>
+  </header>
+
+  <!-- 1. CUENTAS (DESPLEGABLE AL PULSAR INICIAR SESIÓN O REGISTRARSE) -->
+  <section class="box" id="auth-box" style="display: none;">
+    <div class="auth-box-header">
+      <h3 id="auth-titulo">Cuenta de usuario</h3>
+      <button type="button" class="secundario" id="btn-cerrar-auth">Cerrar</button>
+    </div>
+
+    <!-- SOLO INICIAR SESIÓN: CORREO Y CONTRASEÑA -->
+    <form id="form-login" class="auth-form">
+      <input type="email" id="login-email" placeholder="Correo electrónico *" required />
+      <input type="password" id="login-password" placeholder="Contraseña *" required />
+      <div class="auth-form-actions">
+        <button type="submit" id="btn-login">Entrar</button>
+        <button type="button" class="secundario" id="btn-reset">Olvidé mi contraseña</button>
+      </div>
+    </form>
+
+    <!-- SOLO REGISTRARSE: NOMBRE, CORREO Y CONTRASEÑA -->
+    <form id="form-register" class="auth-form" style="display: none;">
+      <input type="text" id="reg-nombre" placeholder="Nombre *" required />
+      <input type="email" id="reg-email" placeholder="Correo electrónico *" required />
+      <input type="password" id="reg-password" placeholder="Contraseña (mín. 6 caracteres) *" minlength="6" required />
+      <div class="auth-form-actions">
+        <button type="submit" id="btn-register">Crear cuenta</button>
+      </div>
+    </form>
 
     <div id="form-nueva-password" class="auth-reset-box" style="display: none;">
       <h4>Escribe tu nueva contraseña</h4>
       <input type="password" id="nueva-password" placeholder="Nueva contraseña" />
       <button type="button" id="btn-save-password">Guardar contraseña</button>
     </div>
-
-    <div id="mensaje"></div>
   </section>
+
+  <div id="mensaje"></div>
 
   <!-- 2. BUSCADOR -->
   <section class="box">
@@ -43,7 +66,7 @@
     <button type="button" class="secundario" id="btn-search">Buscar</button>
   </section>
 
-<!-- 3. RESULTADOS -->
+  <!-- 3. RESULTADOS -->
   <section class="grid" id="resultados"></section>
 
   <!-- 4. VISTA DE DETALLE Y EPISODIOS -->
@@ -61,7 +84,7 @@
     <div id="lista-episodios" class="episodios-list"></div>
   </section>
 
-<!-- PANEL DE CARGA (SOLO ADMIN / EDITOR) -->
+  <!-- PANEL DE CARGA (SOLO ADMIN / EDITOR) -->
   <section class="box" id="panel-carga" style="display: none;">
     <h3>Panel de carga de contenido</h3>
     <p class="card-synopsis">Completa los campos y guarda; el catálogo y la lista de episodios se actualizan al instante.</p>
@@ -81,7 +104,26 @@
         <button type="submit" id="btn-crear-anime">Guardar anime</button>
       </form>
 
-      <!-- FORMULARIOS DE EDICIÓN (SOLO AL ELEGIR EDITAR) -->
+      <form id="form-nuevo-episodio" class="admin-form">
+        <h4>Agregar episodio</h4>
+        <select id="ep-anime-select" required>
+          <option value="">Selecciona un anime...</option>
+        </select>
+        <input type="number" id="ep-numero" min="1" placeholder="Número de episodio (ej: 1) *" required />
+        <input type="text" id="ep-titulo" placeholder="Título del episodio (opcional)" />
+        <select id="ep-fuente-tipo">
+          <option value="supabase">Subir archivo .mp4 (Supabase Storage)</option>
+          <option value="externo">Enlace directo (.mp4 / URL externa)</option>
+          <option value="r2">Cloudflare R2 (URL)</option>
+          <option value="telegram">Telegram (file_id)</option>
+        </select>
+        <input type="file" id="ep-video-file" accept="video/mp4,video/*" />
+        <input type="text" id="ep-video-ref" placeholder="URL directa o file_id (si no subes archivo)" style="display: none;" />
+        <button type="submit" id="btn-crear-episodio">Guardar episodio</button>
+      </form>
+    </div>
+
+    <!-- FORMULARIOS DE EDICIÓN (SOLO AL ELEGIR EDITAR) -->
     <div id="edicion-box" class="admin-grid" style="display: none; margin-top: 16px;">
       <form id="form-editar-anime" class="admin-form">
         <h4>Editar anime</h4>
@@ -119,29 +161,8 @@
         </div>
       </form>
     </div>
-
-      <form id="form-nuevo-episodio" class="admin-form">
-        <h4>Agregar episodio</h4>
-        <select id="ep-anime-select" required>
-          <option value="">Selecciona un anime...</option>
-        </select>
-        <input type="number" id="ep-numero" min="1" placeholder="Número de episodio (ej: 1) *" required />
-        <input type="text" id="ep-titulo" placeholder="Título del episodio (opcional)" />
-        <select id="ep-fuente-tipo">
-          <option value="supabase">Subir archivo .mp4 (Supabase Storage)</option>
-          <option value="externo">Enlace directo (.mp4 / URL externa)</option>
-          <option value="r2">Cloudflare R2 (URL)</option>
-          <option value="telegram">Telegram (file_id)</option>
-        </select>
-        <input type="file" id="ep-video-file" accept="video/mp4,video/*" />
-        <input type="text" id="ep-video-ref" placeholder="URL directa o file_id (si no subes archivo)" style="display: none;" />
-        <button type="submit" id="btn-crear-episodio">Guardar episodio</button>
-      </form>
-    </div>
   </section>
 
   <script type="module" src="./js/main.js"></script>
-
-
 </body>
 </html>
